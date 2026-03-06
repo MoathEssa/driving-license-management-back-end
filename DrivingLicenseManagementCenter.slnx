@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DrivingLicenseManagementCenter.API/DrivingLicenseManagementCenter.API.csproj" />
+    <Project Path="src/DrivingLicenseManagementCenter.Application/DrivingLicenseManagementCenter.Application.csproj" />
+    <Project Path="src/DrivingLicenseManagementCenter.Domain/DrivingLicenseManagementCenter.Domain.csproj" />
+    <Project Path="src/DrivingLicenseManagementCenter.Infrastructure/DrivingLicenseManagementCenter.Infrastructure.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,8 @@
+using DrivingLicenseManagementCenter.Application.Abstractions.DTOs.Applications;
+using DrivingLicenseManagementCenter.Application.Common.ResultPattern;
+using MediatR;
+
+namespace DrivingLicenseManagementCenter.Application.Features.Applications.LocalDrivingLicenseApplications.Queries.GetAllLocalDrivingLicenseApplications;
+
+public record GetAllLocalDrivingLicenseApplicationsQuery
+    : IRequest<Result<IEnumerable<LocalDrivingLicenseApplicationViewDto>>>;

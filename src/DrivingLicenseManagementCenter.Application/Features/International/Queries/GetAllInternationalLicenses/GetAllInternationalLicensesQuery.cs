@@ -1,0 +1,7 @@
+using DrivingLicenseManagementCenter.Application.Abstractions.DTOs.International;
+using DrivingLicenseManagementCenter.Application.Common.ResultPattern;
+using MediatR;
+
+namespace DrivingLicenseManagementCenter.Application.Features.International.Queries.GetAllInternationalLicenses;
+
+public record GetAllInternationalLicensesQuery : IRequest<Result<IEnumerable<InternationalLicenseViewDto>>>;
