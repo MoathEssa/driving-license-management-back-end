@@ -1,36 +1,71 @@
 # Driving License Management Center — Backend API
 
-ASP.NET Core 10 Web API powering a government-grade driving license management platform. Implements Clean Architecture with CQRS, enforcing domain rules across license issuance, test scheduling, detention, and international permits through a layered, testable design.
+ASP.NET Core 10 Web API powering a government-grade driving license management platform. Implements Clean Architecture with CQRS, enforcing complex domain rules across citizen registration, multi-stage test pipelines, license issuance, renewals, detentions, and international permits through a fully layered, production-ready design.
 
-> **Frontend →** [DrivingLicenseManagementCenterFr](../DrivingLicenseManagementCenterFr/README.md) — React 19 SPA with bilingual RTL/LTR support, real-time dashboard, and role-based UI
+> **Frontend →** [driving-license-management-front-end](https://github.com/MoathEssa/driving-license-management-front-end) — React 19 SPA with bilingual RTL/LTR support, real-time dashboard, and role-based UI
+
+---
+
+## What This System Does
+
+This is a **full driving license authority back-office system** — the kind that powers real government DMV offices. It digitizes the entire lifecycle a citizen goes through to obtain, manage, and lose a driving license:
+
+```
+Register as Person
+       │
+       ▼
+Submit Local Driving License Application (choose license class)
+       │
+       ▼
+Schedule & Pass 3 Tests in Sequence
+  ┌────────────────────────────────────────┐
+  │  1. Vision Test  →  pass / retake fee  │
+  │  2. Written Test →  pass / retake fee  │
+  │  3. Practical    →  pass / retake fee  │
+  └────────────────────────────────────────┘
+       │  All 3 passed
+       ▼
+Issue License (creates Driver record if first-ever license)
+       │
+       ├──── Renew (before/after expiry, deactivates old license)
+       │
+       ├──── Replace (lost or damaged — separate tracking per reason)
+       │
+       ├──── Detain (law enforcement fine → license deactivated)
+       │         └── Release (new application + fee → license reactivated)
+       │
+       └──── Issue International License (requires active local, 1-year validity)
+```
+
+Every transition enforces real business rules — you cannot issue a license until all tests pass, cannot renew a detained license, cannot issue international without an active local, and so on. These rules live in the domain/application layer, not in the database.
 
 ---
 
 ## Architecture
 
-Four-layer Clean Architecture with strict dependency inversion — each layer only references the layer below it.
+Four-layer Clean Architecture with strict unidirectional dependency flow — each layer only depends on the layer below it. The domain has zero dependencies; the API layer touches everything but owns nothing.
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│  API Layer                                              │
-│  Controllers → MediatR dispatch → Result<T> → Response  │
-│  ExceptionHandlingMiddleware (global error mapping)     │
-├─────────────────────────────────────────────────────────┤
-│  Application Layer                                      │
-│  Commands / Queries (CQRS via MediatR)                  │
-│  FluentValidation validators (auto-pipeline)            │
-│  Result pattern (Success / NotFound / Conflict / ...)   │
-│  Service interfaces, Repository interfaces              │
-├─────────────────────────────────────────────────────────┤
-│  Infrastructure Layer                                   │
-│  EF Core DbContext + Migrations + SQL Views             │
-│  16 Repository implementations + Unit of Work           │
-│  JWT TokenService, SMTP EmailService, AzureBlobService  │
-│  ASP.NET Identity configuration                         │
-├─────────────────────────────────────────────────────────┤
-│  Domain Layer                                           │
-│  Entities, Enums (zero dependencies)                    │
-└─────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│  API Layer                                                  │
+│  Controllers → MediatR.Send() → Result<T> → ApiResponse<T> │
+│  ExceptionHandlingMiddleware (global structured error map)  │
+├─────────────────────────────────────────────────────────────┤
+│  Application Layer                                          │
+│  Commands / Queries (CQRS via MediatR)                      │
+│  ValidationBehavior pipeline (FluentValidation auto-runs)   │
+│  Result<T> pattern — typed errors, no exception flow        │
+│  IRepository, IUnitOfWork, IService interfaces              │
+├─────────────────────────────────────────────────────────────┤
+│  Infrastructure Layer                                       │
+│  EF Core DbContext + SQL Views as keyless entities          │
+│  16 Repository implementations + Unit of Work (transactions)│
+│  JWT TokenService, SMTP EmailService, AzureBlobService      │
+│  ASP.NET Identity with custom ApplicationUser               │
+├─────────────────────────────────────────────────────────────┤
+│  Domain Layer                                               │
+│  Entities, Enums — zero external dependencies               │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 ### Project Structure
@@ -38,37 +73,116 @@ Four-layer Clean Architecture with strict dependency inversion — each layer on
 ```
 src/
 ├── DrivingLicenseManagementCenter.API/
-│   ├── Controllers/          12 controllers (Auth, Users, People, Drivers, etc.)
-│   ├── Middleware/            ExceptionHandlingMiddleware
-│   └── Program.cs            Startup, DI, middleware pipeline
+│   ├── Controllers/          12 controllers — one per business domain
+│   ├── Middleware/            ExceptionHandlingMiddleware (maps all errors structurally)
+│   └── Program.cs            DI registration, middleware pipeline, Scalar docs
+│
 ├── DrivingLicenseManagementCenter.Application/
-│   ├── Abstractions/         Interfaces (DTOs, Repositories, Services, Identity)
-│   ├── Common/               ApiResponse, Result pattern, Error codes, Behaviours
-│   └── Features/             CQRS handlers organized by domain feature
+│   ├── Abstractions/
+│   │   ├── DTOs/             Input/output contracts per feature
+│   │   ├── Repositories/     IRepository<T> + 16 domain-specific interfaces
+│   │   ├── Services/         ITokenService, IEmailService, IBlobService
+│   │   └── Identity/         ICurrentUserService
+│   ├── Common/
+│   │   ├── ApiResponse/      Standardized envelope: {statusCode, succeeded, message, errors, data, meta}
+│   │   ├── Result/           Result<T> with typed error codes + HTTP status mapping
+│   │   └── Behaviours/       ValidationBehavior<TRequest, TResponse> (MediatR pipeline)
+│   └── Features/             CQRS handlers organized by domain (Auth, Users, People,
+│                             Drivers, Tests, LocalDL, InternationalLicenses, etc.)
+│
 ├── DrivingLicenseManagementCenter.Infrastructure/
-│   ├── Data/                 AppDbContext, repository implementations
-│   ├── Identity/             TokenService, CurrentUserService
+│   ├── Data/                 AppDbContext, 16 EF repository implementations
+│   ├── Identity/             TokenService (JWT), CurrentUserService
 │   ├── Services/             SmtpEmailService, AzureBlobService
-│   └── Migrations/           EF Core migrations
+│   └── Migrations/           EF Core code-first migrations
+│
 └── DrivingLicenseManagementCenter.Domain/
-    └── Entities/             Domain models, enums
+    └── Entities/             Person, Driver, License, Application, TestAppointment,
+                              DetainedLicense, InternationalLicense, RefreshToken, ...
 ```
 
 ---
 
 ## Tech Stack
 
-| Technology            | Version | Purpose                                                                     |
+| Technology            | Version | Role                                                                        |
 | --------------------- | ------- | --------------------------------------------------------------------------- |
-| .NET / ASP.NET Core   | 10      | Web API framework with high throughput and mature identity ecosystem        |
-| Entity Framework Core | 10      | ORM — migrations, SQL Server views as keyless entities                      |
-| SQL Server            | —       | Relational store — integrity is critical for license/test/application state |
-| MediatR               | 12.5    | CQRS dispatcher — decouples controllers from business logic                 |
-| FluentValidation      | 11.11   | Declarative validation with automatic pipeline integration                  |
-| ASP.NET Identity      | 10      | User/role management with configurable password policies                    |
-| JWT Bearer            | 10      | Stateless auth with HMAC-SHA256 signing                                     |
-| Azure Blob Storage    | 12.27   | Person image storage                                                        |
-| Scalar                | 2.12    | Interactive OpenAPI documentation                                           |
+| .NET / ASP.NET Core   | 10      | Web API host — performance, minimal overhead, mature ecosystem              |
+| Entity Framework Core | 10      | ORM — code-first migrations, raw SQL views as keyless entities              |
+| SQL Server            | —       | Relational store — referential integrity is critical for license state      |
+| MediatR               | 12.5    | CQRS bus — controllers know nothing about business logic handlers           |
+| FluentValidation      | 11.11   | Declarative validation with automatic pipeline integration via behavior     |
+| ASP.NET Identity      | 10      | User/role management, password hashing, configurable policies               |
+| JWT Bearer            | 10      | Stateless auth — HMAC-SHA256, 30-min access tokens + 7-day refresh tokens  |
+| Azure Blob Storage    | 12.27   | Person photo storage (decoupled from SQL)                                   |
+| Scalar                | 2.12    | Interactive OpenAPI documentation at `/scalar/v1`                           |
+
+---
+
+## Business Logic — Domain Rules
+
+This section captures the real-world rules encoded into the system. These are not simple validation rules — they are invariants that protect the integrity of the licensing domain.
+
+### License Class & Application Rules
+
+- A single citizen can hold multiple licenses of different classes (e.g., motorcycle + car)
+- An application can only be created if the person does not already have an active, non-cancelled application or existing license for the chosen class
+- Applications have three terminal states: **New** (in progress), **Cancelled**, or **Completed**
+
+### Three-Stage Test Pipeline
+
+Passing tests is strictly sequential and enforced server-side:
+
+| Order | Test Type | Rule |
+|-------|-----------|------|
+| 1 | Vision | Must pass before written can be scheduled |
+| 2 | Written | Must pass before practical can be scheduled |
+| 3 | Practical | Passing this unlocks license issuance |
+
+- Each test type has a configurable **fee** (updated by admin)
+- A failed test creates a **retake appointment** with fee re-charge
+- Once a test result is recorded (pass or fail), its appointment is **locked** — no edits
+- Scheduling an appointment requires no existing active/pending appointment for the same test type on the same application
+
+### License Issuance
+
+- Only allowed after **all three tests are passed** on the same application
+- Creates a **Driver** record if this is the person's first-ever license across all classes
+- Atomically: marks the application as **Completed** + creates the License — both succeed or neither do (explicit transaction)
+- `IssueReason` is always `FirstTime` for the initial issuance
+
+### Renewal
+
+- Preview endpoint returns: expiry date, days until expiry, eligibility, renewal fee, projected new expiry
+- Processing: creates new license with `IssueReason.Renew`, marks old license **inactive**, associates a new Application record
+- A **detained license cannot be renewed** until it is released first
+
+### Replacement
+
+- Two distinct reasons tracked separately: `ReplacementForLost` vs `ReplacementForDamaged`
+- Preview returns the same eligibility/fee pattern as renewal
+- Old license is deactivated; new license is issued with the reason-specific enum value
+- Full audit trail — the original license remains in the database, simply marked inactive
+
+### Detention & Release
+
+- **Detention**: sets `License.IsActive = false`, records fine amount and detaining officer info
+- **Release**: creates a separate Application, charges a release fee, reactivates the license
+- A detained license appears in a dedicated management view with its own release workflow
+
+### International License
+
+- Hard prerequisite: citizen must hold an **active, non-expired** local license
+- Validity: exactly 1 year from issue date
+- A citizen may hold multiple international licenses over time (previous ones expire naturally)
+- Validate endpoint returns eligibility reason before issuance attempt — no surprises on submit
+
+### User Invitation Flow
+
+- Admin creates a user → system generates a password-setup token → SMTP email sent with tokenized link
+- User lands on `/set-password?token=...` to choose their own password — no plaintext passwords transmitted
+- Admins can resend invitations and activate/deactivate accounts without deleting them
+- No self-registration path for admin-level accounts — all privileged users are explicitly invited
 
 ---
 
@@ -76,101 +190,101 @@ src/
 
 ### Authentication (`/api/auth`)
 
-| Method | Endpoint           | Auth | Description                                        |
-| ------ | ------------------ | ---- | -------------------------------------------------- |
-| POST   | `/register`        | —    | Self-registration (creates Person + User)          |
-| POST   | `/login`           | —    | Returns JWT access token + HttpOnly refresh cookie |
-| POST   | `/logout`          | Yes  | Revokes refresh token                              |
-| POST   | `/refresh-token`   | —    | Extends session via refresh cookie                 |
-| GET    | `/me`              | Yes  | Current authenticated user profile                 |
-| POST   | `/set-password`    | —    | Set password for invited users                     |
-| POST   | `/forgot-password` | —    | Initiate password reset via email                  |
+| Method | Endpoint           | Auth | Description                                          |
+| ------ | ------------------ | ---- | ---------------------------------------------------- |
+| POST   | `/register`        | —    | Self-registration — creates Person + User atomically |
+| POST   | `/login`           | —    | Returns JWT access token + HttpOnly refresh cookie   |
+| POST   | `/logout`          | Yes  | Revokes current refresh token                        |
+| POST   | `/refresh-token`   | —    | Extends session via HttpOnly cookie                  |
+| GET    | `/me`              | Yes  | Authenticated user profile and role                  |
+| POST   | `/set-password`    | —    | Set password from tokenized invitation link          |
+| POST   | `/forgot-password` | —    | Initiate email-based password reset                  |
 
 ### Users (`/api/users`) — Admin only
 
-| Method | Endpoint                      | Description                         |
-| ------ | ----------------------------- | ----------------------------------- |
-| GET    | `/`                           | List all users                      |
-| POST   | `/`                           | Create user + send email invitation |
-| POST   | `/{userId}/resend-invitation` | Resend invitation email             |
-| POST   | `/{userId}/send-email`        | Send custom email to user           |
-| PUT    | `/{userId}/set-active`        | Activate or deactivate user account |
+| Method | Endpoint                      | Description                          |
+| ------ | ----------------------------- | ------------------------------------ |
+| GET    | `/`                           | List all users with status           |
+| POST   | `/`                           | Create user + send invitation email  |
+| POST   | `/{userId}/resend-invitation` | Resend invitation to user            |
+| POST   | `/{userId}/send-email`        | Send custom email to user            |
+| PUT    | `/{userId}/set-active`        | Activate or deactivate account       |
 
 ### People (`/api/people`)
 
-| Method | Endpoint                       | Description                               |
-| ------ | ------------------------------ | ----------------------------------------- |
-| GET    | `/`                            | List all persons                          |
-| GET    | `/{id}`                        | Get person by ID                          |
-| GET    | `/by-national-no/{nationalNo}` | Lookup by national ID                     |
-| POST   | `/`                            | Create person record                      |
-| PUT    | `/{id}`                        | Update person                             |
-| DELETE | `/{id}`                        | Delete person                             |
-| PATCH  | `/{id}/image`                  | Upload person image (multipart/form-data) |
+| Method | Endpoint                       | Description                             |
+| ------ | ------------------------------ | --------------------------------------- |
+| GET    | `/`                            | List all persons                        |
+| GET    | `/{id}`                        | Get person by ID                        |
+| GET    | `/by-national-no/{nationalNo}` | Lookup by national ID number            |
+| POST   | `/`                            | Create person record                    |
+| PUT    | `/{id}`                        | Update person                           |
+| DELETE | `/{id}`                        | Delete person                           |
+| PATCH  | `/{id}/image`                  | Upload/replace person image (multipart) |
 
 ### Local Driving License Applications (`/api/localdrivinglic`)
 
-| Method | Endpoint           | Description                                       |
-| ------ | ------------------ | ------------------------------------------------- |
-| GET    | `/`                | List all applications with passed-tests count     |
-| POST   | `/`                | Create application (person + license class)       |
-| PUT    | `/{id}/cancel`     | Cancel a new application                          |
-| GET    | `/{appId}/details` | Application summary with status and test progress |
+| Method | Endpoint           | Description                                           |
+| ------ | ------------------ | ----------------------------------------------------- |
+| GET    | `/`                | List all applications with passed-test count          |
+| POST   | `/`                | Create application — validates eligibility first      |
+| PUT    | `/{id}/cancel`     | Cancel a New application (Completed cannot be cancelled) |
+| GET    | `/{appId}/details` | Full application state: status, tests, appointments   |
 
 ### Tests (`/api/tests`)
 
-| Method | Endpoint                               | Description                                  |
-| ------ | -------------------------------------- | -------------------------------------------- |
-| GET    | `/types`                               | List test types (vision, written, practical) |
-| PUT    | `/types/{id}`                          | Update test type fees                        |
-| GET    | `/{ldlaId}/appointments/{testTypeId}`  | Get appointments for application + test type |
-| POST   | `/{ldlaId}/appointments`               | Schedule test appointment                    |
-| PUT    | `/appointments/{appointmentId}/result` | Record test result (pass/fail)               |
+| Method | Endpoint                               | Description                                    |
+| ------ | -------------------------------------- | ---------------------------------------------- |
+| GET    | `/types`                               | List test types with current fees              |
+| PUT    | `/types/{id}`                          | Update test type fee (Admin)                   |
+| GET    | `/{ldlaId}/appointments/{testTypeId}`  | Appointments for a given application + type    |
+| POST   | `/{ldlaId}/appointments`               | Schedule appointment (validates prerequisites) |
+| PUT    | `/appointments/{appointmentId}/result` | Record pass/fail — locks appointment           |
 
 ### Drivers & Licenses (`/api/drivers`)
 
-| Method | Endpoint                                    | Description                                      |
-| ------ | ------------------------------------------- | ------------------------------------------------ |
-| GET    | `/`                                         | List all drivers                                 |
-| GET    | `/{id}/licenses`                            | Get all licenses for a driver                    |
-| GET    | `/licenses/{licenseId}`                     | License details                                  |
-| POST   | `/{ldlaId}/issue-license`                   | Issue first-time license after passing all tests |
-| GET    | `/licenses/{licenseId}/renewal-preview`     | Preview renewal eligibility and fees             |
-| POST   | `/licenses/{licenseId}/renew`               | Renew license                                    |
-| GET    | `/licenses/{licenseId}/replacement-preview` | Preview replacement eligibility                  |
-| POST   | `/licenses/{licenseId}/replace`             | Replace lost/damaged license                     |
-| GET    | `/licenses/{licenseId}/detain-preview`      | Preview detention eligibility                    |
-| POST   | `/licenses/{licenseId}/detain`              | Detain license with fine                         |
+| Method | Endpoint                                    | Description                                            |
+| ------ | ------------------------------------------- | ------------------------------------------------------ |
+| GET    | `/`                                         | List all drivers                                       |
+| GET    | `/{id}/licenses`                            | All licenses for a driver (all classes, full history)  |
+| GET    | `/licenses/{licenseId}`                     | Full license details                                   |
+| POST   | `/{ldlaId}/issue-license`                   | Issue first-time license — all 3 tests must pass       |
+| GET    | `/licenses/{licenseId}/renewal-preview`     | Eligibility + fee + projected expiry preview           |
+| POST   | `/licenses/{licenseId}/renew`               | Execute renewal                                        |
+| GET    | `/licenses/{licenseId}/replacement-preview` | Eligibility check for replacement                      |
+| POST   | `/licenses/{licenseId}/replace`             | Replace lost/damaged license                           |
+| GET    | `/licenses/{licenseId}/detain-preview`      | Eligibility check for detention                        |
+| POST   | `/licenses/{licenseId}/detain`              | Detain license (records fine, deactivates)             |
 
 ### Detained Licenses (`/api/detainedlicenses`)
 
-| Method | Endpoint              | Description                |
-| ------ | --------------------- | -------------------------- |
-| GET    | `/`                   | List all detained licenses |
-| POST   | `/{detainId}/release` | Release detained license   |
+| Method | Endpoint              | Description                             |
+| ------ | --------------------- | --------------------------------------- |
+| GET    | `/`                   | All detained licenses with status       |
+| POST   | `/{detainId}/release` | Release detention — reactivates license |
 
 ### International Licenses (`/api/internationallicenses`)
 
-| Method | Endpoint                             | Description                                       |
-| ------ | ------------------------------------ | ------------------------------------------------- |
-| GET    | `/`                                  | List all international licenses                   |
-| GET    | `/license/{localLicenseId}/validate` | Validate local license for international issuance |
-| POST   | `/license/{localLicenseId}/issue`    | Issue international license                       |
-| GET    | `/driver/{driverId}`                 | Get international licenses for a driver           |
+| Method | Endpoint                             | Description                                           |
+| ------ | ------------------------------------ | ----------------------------------------------------- |
+| GET    | `/`                                  | All international licenses                            |
+| GET    | `/license/{localLicenseId}/validate` | Validate local license eligibility for international  |
+| POST   | `/license/{localLicenseId}/issue`    | Issue international license (1-year validity)         |
+| GET    | `/driver/{driverId}`                 | All international licenses for a driver               |
 
 ### Dashboard (`/api/dashboard`)
 
-| Method | Endpoint | Description                                         |
-| ------ | -------- | --------------------------------------------------- |
-| GET    | `/`      | Aggregated statistics (KPIs, trends, distributions) |
+| Method | Endpoint | Description                                                              |
+| ------ | -------- | ------------------------------------------------------------------------ |
+| GET    | `/`      | Aggregated KPIs: people, drivers, licenses, applications, test pass rates, trends |
 
 ### Application Types & License Classes
 
-| Method | Endpoint                       | Description                        |
-| ------ | ------------------------------ | ---------------------------------- |
-| GET    | `/api/applications/types`      | List application types with fees   |
-| PUT    | `/api/applications/types/{id}` | Update application type fees       |
-| GET    | `/api/licenseclasses`          | List all license classes with fees |
+| Method | Endpoint                       | Description                       |
+| ------ | ------------------------------ | --------------------------------- |
+| GET    | `/api/applications/types`      | List application types with fees  |
+| PUT    | `/api/applications/types/{id}` | Update fee (Admin)                |
+| GET    | `/api/licenseclasses`          | List all license classes and fees |
 
 ---
 
@@ -179,98 +293,109 @@ src/
 ### Entity Relationships
 
 ```
-Person ─────┬──── ApplicationUser (1:1, extends Identity)
+Person ─────┬──── ApplicationUser (1:1 — extends ASP.NET Identity)
             │         └── RefreshToken (1:N)
-            ├──── Driver (1:1)
-            │         └── License (1:N)
-            │               ├── DetainedLicense (1:N)
-            │               └── InternationalLicense (1:N)
-            └──── Application (1:N)
+            │
+            ├──── Driver (1:1 — created on first license issuance)
+            │         └── License (1:N — one per class, history preserved)
+            │               ├── DetainedLicense (1:N — one active at a time)
+            │               └── InternationalLicense (1:N — 1-year validity each)
+            │
+            └──── Application (1:N — one per license-class attempt)
                       ├── ApplicationType (N:1)
                       └── LocalDrivingLicenseApplication (1:1)
                                 ├── LicenseClass (N:1)
-                                └── TestAppointment (1:N)
-                                          └── Test (1:1)
+                                └── TestAppointment (1:N — up to 3 test types)
+                                          └── Test (1:1 — result record)
 
-Country ──── Person (1:N, nationality)
-TestType ──── TestAppointment (1:N)
+Country ──── Person (N:1, nationality)
+TestType ──── TestAppointment (N:1)
 ```
 
 ### Key Enums
 
-- `ApplicationStatus`: New, Cancelled, Completed
-- `Gender`: Male, Female
-- `IssueReason`: FirstTime, Renew, ReplacementForDamaged, ReplacementForLost
+| Enum | Values |
+|------|--------|
+| `ApplicationStatus` | `New`, `Cancelled`, `Completed` |
+| `IssueReason` | `FirstTime`, `Renew`, `ReplacementForDamaged`, `ReplacementForLost` |
+| `Gender` | `Male`, `Female` |
 
-### Database Views (Keyless Entities)
+### Database Views as Read Models
 
-Five SQL views provide denormalized read models, eliminating expensive multi-join queries:
+Five SQL views eliminate expensive multi-join queries on hot read paths, mapped as EF Core keyless entities:
 
-| View                                                | Joins                                                            | Purpose                             |
-| --------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
-| `vw_LocalDrivingLicenseApplicationsWithPassedTests` | LDLA + Application + Person + LicenseClass                       | Application list with test progress |
-| `vw_DriverDetails`                                  | Driver + Person + Country                                        | Driver list with full profile       |
-| `vw_LicenseDetails`                                 | License + Driver + Person + Country + LicenseClass + Application | License detail view                 |
-| `vw_DetainedLicenseDetails`                         | DetainedLicense + License + Driver + Person                      | Detained license management         |
-| `vw_InternationalLicenseDetails`                    | InternationalLicense + LocalLicense + Driver + Person            | International license list          |
-
----
-
-## Design Patterns & Decisions
-
-### CQRS with MediatR Pipeline
-
-Every operation is a command (write) or query (read) dispatched through MediatR. A `ValidationBehavior<TRequest, TResponse>` pipeline behavior auto-validates every request using FluentValidation before the handler executes — no manual validation calls needed.
-
-```
-Controller → MediatR.Send(command) → ValidationBehavior → CommandHandler → Result<T>
-```
-
-### Result Pattern
-
-Handlers return `Result<T>` instead of throwing exceptions for expected failures. Each result carries a typed error code and HTTP status:
-
-- `Result.Success(data)` → 200
-- `Result.NotFound(error)` → 404
-- `Result.Conflict(error)` → 409
-- `Result.BusinessRuleViolation(error)` → 422
-- `Result.Unauthorized(error)` → 401
-
-Controllers map results to `ApiResponse<T>` — a standardized envelope: `{ statusCode, succeeded, message, errors, data, meta }`.
-
-### Exception Handling Middleware
-
-A global middleware catches unhandled exceptions and maps them to structured responses:
-
-- `ValidationException` → 400
-- `DbUpdateConcurrencyException` → 409
-- `DbUpdateException` (duplicate/FK) → 409
-- `UnauthorizedAccessException` → 401
-- `KeyNotFoundException` → 404
-- Unhandled → 500
-
-### Unit of Work with Transaction Control
-
-The `IEfUnitOfWork` interface exposes `SaveChangesAsync`, `BeginTransactionAsync`, `CommitTransactionAsync`, and `RollbackTransactionAsync`. Multi-entity operations (e.g., license issuance: create Driver + License + update Application) are wrapped in explicit transactions for atomicity.
-
-### Authentication Strategy
-
-- **Access Token**: JWT with 30-minute expiry, HMAC-SHA256 signed. Claims: UserId, Email, Role, Jti.
-- **Refresh Token**: 7-day expiry, stored in HttpOnly + Secure + SameSite=Strict cookie. Never exposed to JavaScript.
-- **Password Policy**: Min 6 chars, uppercase + lowercase + digit required.
-- **Roles**: Admin (user management), User (standard operations).
+| View | Joined Tables | Purpose |
+|------|--------------|---------|
+| `vw_LocalDrivingLicenseApplicationsWithPassedTests` | LDLA + Application + Person + LicenseClass | Applications list with test progress |
+| `vw_DriverDetails` | Driver + Person + Country | Driver list with full profile |
+| `vw_LicenseDetails` | License + Driver + Person + Country + LicenseClass + Application | License detail view |
+| `vw_DetainedLicenseDetails` | DetainedLicense + License + Driver + Person | Detention management |
+| `vw_InternationalLicenseDetails` | InternationalLicense + License + Driver + Person | International license list |
 
 ---
 
-## Business Logic Highlights
+## Engineering Highlights
 
-1. **License issuance** — Only after all 3 tests (vision, written, practical) pass. Creates Driver record if first license, then License with `IssueReason.FirstTime`.
-2. **Test retake** — Failed test auto-generates a retake application with associated fees. Appointments are locked after test is taken.
-3. **Renewal** — Validates license is expired or within renewal window. Creates new license with `IssueReason.Renew`, deactivates the old one.
-4. **Replacement** — Creates new license with `IssueReason.ReplacementForLost` or `ReplacementForDamaged`, deactivates original.
-5. **Detention/Release** — Detaining marks license as inactive and records fine fees. Release requires a separate application and payment.
-6. **International license** — Requires an active, non-expired local license. Issues 1-year international permit with separate tracking.
-7. **User invitation** — Admin creates user → email sent with tokenized link → user sets password via `/set-password`.
+### CQRS with Validated Pipeline
+
+Every operation is a typed command or query dispatched through MediatR. A `ValidationBehavior<TRequest, TResponse>` pipeline behavior intercepts every request before its handler, runs all matching FluentValidation validators, and short-circuits with a structured 400 error response — no manual validation calls anywhere in the codebase.
+
+```
+Controller → MediatR.Send(command)
+              → ValidationBehavior (FluentValidation runs automatically)
+                → CommandHandler → Result<T>
+                                    → Controller maps to ApiResponse<T>
+```
+
+### Result Pattern — No Exception-Driven Control Flow
+
+Handlers return `Result<T>` for any expected failure. HTTP status is determined by result type, not by catching exceptions:
+
+| Result factory | HTTP Status | Use case |
+|----------------|-------------|----------|
+| `Result.Success(data)` | 200 | Happy path |
+| `Result.NotFound(error)` | 404 | Entity not found |
+| `Result.Conflict(error)` | 409 | Duplicate, state conflict |
+| `Result.BusinessRuleViolation(error)` | 422 | Domain rule broken |
+| `Result.Unauthorized(error)` | 401 | Auth failure |
+
+### Structured Exception Middleware
+
+One middleware maps every unhandled exception to a consistent structured response:
+
+| Exception | HTTP Status |
+|-----------|-------------|
+| `ValidationException` | 400 |
+| `DbUpdateConcurrencyException` | 409 |
+| `DbUpdateException` (FK/unique violation) | 409 |
+| `UnauthorizedAccessException` | 401 |
+| `KeyNotFoundException` | 404 |
+| Anything else | 500 |
+
+### Atomic Transactions for Multi-Step Writes
+
+The `IEfUnitOfWork` interface provides `BeginTransactionAsync` / `CommitTransactionAsync` / `RollbackTransactionAsync`. Complex operations like license issuance atomically write: Application → Completed, Driver (if new), License (new record). Either all succeed or none do.
+
+### Dual-Token Authentication
+
+- **Access token**: JWT, 30-minute expiry, HMAC-SHA256 signed. Claims: `UserId`, `Email`, `Role`, `Jti`.
+- **Refresh token**: 7-day expiry, stored as `HttpOnly + Secure + SameSite=Strict` cookie — never accessible to JavaScript. Stored in DB with timestamps for revocation.
+- Logout explicitly revokes the stored refresh token server-side.
+
+### Standardized API Response Envelope
+
+Every endpoint returns the same shape — the frontend never needs to branch on response structure:
+
+```json
+{
+  "statusCode": 200,
+  "succeeded": true,
+  "message": "License issued successfully.",
+  "errors": [],
+  "data": { ... },
+  "meta": { "totalCount": 42 }
+}
+```
 
 ---
 
@@ -279,17 +404,18 @@ The `IEfUnitOfWork` interface exposes `SaveChangesAsync`, `BeginTransactionAsync
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- SQL Server (local or remote)
-- Azure Blob Storage account (for image uploads)
+- SQL Server (local instance or Docker)
+- Azure Blob Storage account (for person image uploads)
+- SMTP credentials (for invitation and reset emails)
 
 ### Setup
 
 ```bash
 cd src/DrivingLicenseManagementCenter.API
 
-# Configure secrets
+# Set secrets
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.;Database=DrivingLicenseDB;Trusted_Connection=true;TrustServerCertificate=true"
-dotnet user-secrets set "Jwt:SecretKey" "your-256-bit-secret-key-here"
+dotnet user-secrets set "Jwt:SecretKey" "your-256-bit-secret-key"
 dotnet user-secrets set "SmtpSettings:Password" "your-smtp-password"
 dotnet user-secrets set "AzureBlobStorage:ConnectionString" "your-blob-connection-string"
 
@@ -300,15 +426,13 @@ dotnet ef database update --project ../DrivingLicenseManagementCenter.Infrastruc
 dotnet run
 ```
 
-The API starts at `https://localhost:5277`. Interactive docs available at `/scalar/v1`.
+API starts at `https://localhost:5277`. Interactive docs at `/scalar/v1`.
 
-### Configuration (appsettings.json)
+### Configuration Reference
 
-| Section             | Key Settings                                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `ConnectionStrings` | SQL Server connection string                                                                   |
-| `Jwt`               | SecretKey, Issuer, Audience, AccessTokenExpirationMinutes (30), RefreshTokenExpirationDays (7) |
-| `SmtpSettings`      | Host, Port, SenderEmail, SenderName, Password                                                  |
-| `AzureBlobStorage`  | ConnectionString, ContainerName                                                                |
-
-- **Permission-based authorization** — Claims-based access control instead of role-only checks
+| Section             | Key Settings |
+| ------------------- | ------------ |
+| `ConnectionStrings` | `DefaultConnection` — SQL Server connection string |
+| `Jwt`               | `SecretKey`, `Issuer`, `Audience`, `AccessTokenExpirationMinutes` (30), `RefreshTokenExpirationDays` (7) |
+| `SmtpSettings`      | `Host`, `Port`, `SenderEmail`, `SenderName`, `Password` |
+| `AzureBlobStorage`  | `ConnectionString`, `ContainerName` |
