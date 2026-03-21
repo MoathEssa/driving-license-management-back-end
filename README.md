@@ -6,6 +6,16 @@ ASP.NET Core 10 Web API powering a government-grade driving license management p
 
 ---
 
+## Live Demo
+
+|                       | URL                                                |
+| --------------------- | -------------------------------------------------- |
+| **Backend API**       | https://dvld-api.azurewebsites.net/                |
+| **API Docs (Scalar)** | https://dvld-api.azurewebsites.net/api-docs        |
+| **Frontend**          | https://black-mud-0f1ed5a0f.4.azurestaticapps.net/ |
+
+---
+
 ## What This System Does
 
 This is a **full driving license authority back-office system** — the kind that powers real government DMV offices. It digitizes the entire lifecycle a citizen goes through to obtain, manage, and lose a driving license:
@@ -440,6 +450,8 @@ API starts at `https://localhost:5277`. Interactive docs at `/scalar/v1`.
 ---
 
 ## Deployment
+
+**Live URL:** https://dvld-api.azurewebsites.net/
 
 The backend is deployed to **Azure App Service** (Linux) with infrastructure defined as code and fully automated CI/CD.
 
