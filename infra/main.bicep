@@ -117,6 +117,10 @@ resource appService 'Microsoft.Web/sites@2023-12-01' = {
           value: smtpPort
         }
         {
+          name: 'SmtpSettings__EnableSsl'
+          value: 'true'
+        }
+        {
           name: 'SmtpSettings__Username'
           value: smtpUsername
         }
