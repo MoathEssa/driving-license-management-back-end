@@ -105,17 +105,17 @@ src/
 
 ## Tech Stack
 
-| Technology            | Version | Role                                                                        |
-| --------------------- | ------- | --------------------------------------------------------------------------- |
-| .NET / ASP.NET Core   | 10      | Web API host — performance, minimal overhead, mature ecosystem              |
-| Entity Framework Core | 10      | ORM — code-first migrations, raw SQL views as keyless entities              |
-| SQL Server            | —       | Relational store — referential integrity is critical for license state      |
-| MediatR               | 12.5    | CQRS bus — controllers know nothing about business logic handlers           |
-| FluentValidation      | 11.11   | Declarative validation with automatic pipeline integration via behavior     |
-| ASP.NET Identity      | 10      | User/role management, password hashing, configurable policies               |
-| JWT Bearer            | 10      | Stateless auth — HMAC-SHA256, 30-min access tokens + 7-day refresh tokens  |
-| Azure Blob Storage    | 12.27   | Person photo storage (decoupled from SQL)                                   |
-| Scalar                | 2.12    | Interactive OpenAPI documentation at `/scalar/v1`                           |
+| Technology            | Version | Role                                                                      |
+| --------------------- | ------- | ------------------------------------------------------------------------- |
+| .NET / ASP.NET Core   | 10      | Web API host — performance, minimal overhead, mature ecosystem            |
+| Entity Framework Core | 10      | ORM — code-first migrations, raw SQL views as keyless entities            |
+| SQL Server            | —       | Relational store — referential integrity is critical for license state    |
+| MediatR               | 12.5    | CQRS bus — controllers know nothing about business logic handlers         |
+| FluentValidation      | 11.11   | Declarative validation with automatic pipeline integration via behavior   |
+| ASP.NET Identity      | 10      | User/role management, password hashing, configurable policies             |
+| JWT Bearer            | 10      | Stateless auth — HMAC-SHA256, 30-min access tokens + 7-day refresh tokens |
+| Azure Blob Storage    | 12.27   | Person photo storage (decoupled from SQL)                                 |
+| Scalar                | 2.12    | Interactive OpenAPI documentation at `/scalar/v1`                         |
 
 ---
 
@@ -133,11 +133,11 @@ This section captures the real-world rules encoded into the system. These are no
 
 Passing tests is strictly sequential and enforced server-side:
 
-| Order | Test Type | Rule |
-|-------|-----------|------|
-| 1 | Vision | Must pass before written can be scheduled |
-| 2 | Written | Must pass before practical can be scheduled |
-| 3 | Practical | Passing this unlocks license issuance |
+| Order | Test Type | Rule                                        |
+| ----- | --------- | ------------------------------------------- |
+| 1     | Vision    | Must pass before written can be scheduled   |
+| 2     | Written   | Must pass before practical can be scheduled |
+| 3     | Practical | Passing this unlocks license issuance       |
 
 - Each test type has a configurable **fee** (updated by admin)
 - A failed test creates a **retake appointment** with fee re-charge
@@ -202,13 +202,13 @@ Passing tests is strictly sequential and enforced server-side:
 
 ### Users (`/api/users`) — Admin only
 
-| Method | Endpoint                      | Description                          |
-| ------ | ----------------------------- | ------------------------------------ |
-| GET    | `/`                           | List all users with status           |
-| POST   | `/`                           | Create user + send invitation email  |
-| POST   | `/{userId}/resend-invitation` | Resend invitation to user            |
-| POST   | `/{userId}/send-email`        | Send custom email to user            |
-| PUT    | `/{userId}/set-active`        | Activate or deactivate account       |
+| Method | Endpoint                      | Description                         |
+| ------ | ----------------------------- | ----------------------------------- |
+| GET    | `/`                           | List all users with status          |
+| POST   | `/`                           | Create user + send invitation email |
+| POST   | `/{userId}/resend-invitation` | Resend invitation to user           |
+| POST   | `/{userId}/send-email`        | Send custom email to user           |
+| PUT    | `/{userId}/set-active`        | Activate or deactivate account      |
 
 ### People (`/api/people`)
 
@@ -224,12 +224,12 @@ Passing tests is strictly sequential and enforced server-side:
 
 ### Local Driving License Applications (`/api/localdrivinglic`)
 
-| Method | Endpoint           | Description                                           |
-| ------ | ------------------ | ----------------------------------------------------- |
-| GET    | `/`                | List all applications with passed-test count          |
-| POST   | `/`                | Create application — validates eligibility first      |
+| Method | Endpoint           | Description                                              |
+| ------ | ------------------ | -------------------------------------------------------- |
+| GET    | `/`                | List all applications with passed-test count             |
+| POST   | `/`                | Create application — validates eligibility first         |
 | PUT    | `/{id}/cancel`     | Cancel a New application (Completed cannot be cancelled) |
-| GET    | `/{appId}/details` | Full application state: status, tests, appointments   |
+| GET    | `/{appId}/details` | Full application state: status, tests, appointments      |
 
 ### Tests (`/api/tests`)
 
@@ -243,18 +243,18 @@ Passing tests is strictly sequential and enforced server-side:
 
 ### Drivers & Licenses (`/api/drivers`)
 
-| Method | Endpoint                                    | Description                                            |
-| ------ | ------------------------------------------- | ------------------------------------------------------ |
-| GET    | `/`                                         | List all drivers                                       |
-| GET    | `/{id}/licenses`                            | All licenses for a driver (all classes, full history)  |
-| GET    | `/licenses/{licenseId}`                     | Full license details                                   |
-| POST   | `/{ldlaId}/issue-license`                   | Issue first-time license — all 3 tests must pass       |
-| GET    | `/licenses/{licenseId}/renewal-preview`     | Eligibility + fee + projected expiry preview           |
-| POST   | `/licenses/{licenseId}/renew`               | Execute renewal                                        |
-| GET    | `/licenses/{licenseId}/replacement-preview` | Eligibility check for replacement                      |
-| POST   | `/licenses/{licenseId}/replace`             | Replace lost/damaged license                           |
-| GET    | `/licenses/{licenseId}/detain-preview`      | Eligibility check for detention                        |
-| POST   | `/licenses/{licenseId}/detain`              | Detain license (records fine, deactivates)             |
+| Method | Endpoint                                    | Description                                           |
+| ------ | ------------------------------------------- | ----------------------------------------------------- |
+| GET    | `/`                                         | List all drivers                                      |
+| GET    | `/{id}/licenses`                            | All licenses for a driver (all classes, full history) |
+| GET    | `/licenses/{licenseId}`                     | Full license details                                  |
+| POST   | `/{ldlaId}/issue-license`                   | Issue first-time license — all 3 tests must pass      |
+| GET    | `/licenses/{licenseId}/renewal-preview`     | Eligibility + fee + projected expiry preview          |
+| POST   | `/licenses/{licenseId}/renew`               | Execute renewal                                       |
+| GET    | `/licenses/{licenseId}/replacement-preview` | Eligibility check for replacement                     |
+| POST   | `/licenses/{licenseId}/replace`             | Replace lost/damaged license                          |
+| GET    | `/licenses/{licenseId}/detain-preview`      | Eligibility check for detention                       |
+| POST   | `/licenses/{licenseId}/detain`              | Detain license (records fine, deactivates)            |
 
 ### Detained Licenses (`/api/detainedlicenses`)
 
@@ -265,17 +265,17 @@ Passing tests is strictly sequential and enforced server-side:
 
 ### International Licenses (`/api/internationallicenses`)
 
-| Method | Endpoint                             | Description                                           |
-| ------ | ------------------------------------ | ----------------------------------------------------- |
-| GET    | `/`                                  | All international licenses                            |
-| GET    | `/license/{localLicenseId}/validate` | Validate local license eligibility for international  |
-| POST   | `/license/{localLicenseId}/issue`    | Issue international license (1-year validity)         |
-| GET    | `/driver/{driverId}`                 | All international licenses for a driver               |
+| Method | Endpoint                             | Description                                          |
+| ------ | ------------------------------------ | ---------------------------------------------------- |
+| GET    | `/`                                  | All international licenses                           |
+| GET    | `/license/{localLicenseId}/validate` | Validate local license eligibility for international |
+| POST   | `/license/{localLicenseId}/issue`    | Issue international license (1-year validity)        |
+| GET    | `/driver/{driverId}`                 | All international licenses for a driver              |
 
 ### Dashboard (`/api/dashboard`)
 
-| Method | Endpoint | Description                                                              |
-| ------ | -------- | ------------------------------------------------------------------------ |
+| Method | Endpoint | Description                                                                       |
+| ------ | -------- | --------------------------------------------------------------------------------- |
 | GET    | `/`      | Aggregated KPIs: people, drivers, licenses, applications, test pass rates, trends |
 
 ### Application Types & License Classes
@@ -314,23 +314,23 @@ TestType ──── TestAppointment (N:1)
 
 ### Key Enums
 
-| Enum | Values |
-|------|--------|
-| `ApplicationStatus` | `New`, `Cancelled`, `Completed` |
-| `IssueReason` | `FirstTime`, `Renew`, `ReplacementForDamaged`, `ReplacementForLost` |
-| `Gender` | `Male`, `Female` |
+| Enum                | Values                                                              |
+| ------------------- | ------------------------------------------------------------------- |
+| `ApplicationStatus` | `New`, `Cancelled`, `Completed`                                     |
+| `IssueReason`       | `FirstTime`, `Renew`, `ReplacementForDamaged`, `ReplacementForLost` |
+| `Gender`            | `Male`, `Female`                                                    |
 
 ### Database Views as Read Models
 
 Five SQL views eliminate expensive multi-join queries on hot read paths, mapped as EF Core keyless entities:
 
-| View | Joined Tables | Purpose |
-|------|--------------|---------|
-| `vw_LocalDrivingLicenseApplicationsWithPassedTests` | LDLA + Application + Person + LicenseClass | Applications list with test progress |
-| `vw_DriverDetails` | Driver + Person + Country | Driver list with full profile |
-| `vw_LicenseDetails` | License + Driver + Person + Country + LicenseClass + Application | License detail view |
-| `vw_DetainedLicenseDetails` | DetainedLicense + License + Driver + Person | Detention management |
-| `vw_InternationalLicenseDetails` | InternationalLicense + License + Driver + Person | International license list |
+| View                                                | Joined Tables                                                    | Purpose                              |
+| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
+| `vw_LocalDrivingLicenseApplicationsWithPassedTests` | LDLA + Application + Person + LicenseClass                       | Applications list with test progress |
+| `vw_DriverDetails`                                  | Driver + Person + Country                                        | Driver list with full profile        |
+| `vw_LicenseDetails`                                 | License + Driver + Person + Country + LicenseClass + Application | License detail view                  |
+| `vw_DetainedLicenseDetails`                         | DetainedLicense + License + Driver + Person                      | Detention management                 |
+| `vw_InternationalLicenseDetails`                    | InternationalLicense + License + Driver + Person                 | International license list           |
 
 ---
 
@@ -351,26 +351,26 @@ Controller → MediatR.Send(command)
 
 Handlers return `Result<T>` for any expected failure. HTTP status is determined by result type, not by catching exceptions:
 
-| Result factory | HTTP Status | Use case |
-|----------------|-------------|----------|
-| `Result.Success(data)` | 200 | Happy path |
-| `Result.NotFound(error)` | 404 | Entity not found |
-| `Result.Conflict(error)` | 409 | Duplicate, state conflict |
-| `Result.BusinessRuleViolation(error)` | 422 | Domain rule broken |
-| `Result.Unauthorized(error)` | 401 | Auth failure |
+| Result factory                        | HTTP Status | Use case                  |
+| ------------------------------------- | ----------- | ------------------------- |
+| `Result.Success(data)`                | 200         | Happy path                |
+| `Result.NotFound(error)`              | 404         | Entity not found          |
+| `Result.Conflict(error)`              | 409         | Duplicate, state conflict |
+| `Result.BusinessRuleViolation(error)` | 422         | Domain rule broken        |
+| `Result.Unauthorized(error)`          | 401         | Auth failure              |
 
 ### Structured Exception Middleware
 
 One middleware maps every unhandled exception to a consistent structured response:
 
-| Exception | HTTP Status |
-|-----------|-------------|
-| `ValidationException` | 400 |
-| `DbUpdateConcurrencyException` | 409 |
-| `DbUpdateException` (FK/unique violation) | 409 |
-| `UnauthorizedAccessException` | 401 |
-| `KeyNotFoundException` | 404 |
-| Anything else | 500 |
+| Exception                                 | HTTP Status |
+| ----------------------------------------- | ----------- |
+| `ValidationException`                     | 400         |
+| `DbUpdateConcurrencyException`            | 409         |
+| `DbUpdateException` (FK/unique violation) | 409         |
+| `UnauthorizedAccessException`             | 401         |
+| `KeyNotFoundException`                    | 404         |
+| Anything else                             | 500         |
 
 ### Atomic Transactions for Multi-Step Writes
 
@@ -430,9 +430,64 @@ API starts at `https://localhost:5277`. Interactive docs at `/scalar/v1`.
 
 ### Configuration Reference
 
-| Section             | Key Settings |
-| ------------------- | ------------ |
-| `ConnectionStrings` | `DefaultConnection` — SQL Server connection string |
+| Section             | Key Settings                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `ConnectionStrings` | `DefaultConnection` — SQL Server connection string                                                       |
 | `Jwt`               | `SecretKey`, `Issuer`, `Audience`, `AccessTokenExpirationMinutes` (30), `RefreshTokenExpirationDays` (7) |
-| `SmtpSettings`      | `Host`, `Port`, `SenderEmail`, `SenderName`, `Password` |
-| `AzureBlobStorage`  | `ConnectionString`, `ContainerName` |
+| `SmtpSettings`      | `Host`, `Port`, `SenderEmail`, `SenderName`, `Password`                                                  |
+| `AzureBlobStorage`  | `ConnectionString`, `ContainerName`                                                                      |
+
+---
+
+## Deployment
+
+The backend is deployed to **Azure App Service** (Linux) with infrastructure defined as code and fully automated CI/CD.
+
+| Concern            | Tool                                        | Location                                    |
+| ------------------ | ------------------------------------------- | ------------------------------------------- |
+| **Infrastructure** | Azure Bicep                                 | `infra/main.bicep`, `infra/main.bicepparam` |
+| **CI/CD**          | GitHub Actions                              | `.github/workflows/deploy.yml`              |
+| **Hosting**        | Azure App Service (Linux, .NET 10)          | Resource created by Bicep                   |
+| **Secrets**        | GitHub Actions Secrets → Azure App Settings | No secrets in source control                |
+
+**How it works:**
+
+1. Push to `main` triggers the GitHub Actions workflow.
+2. The workflow builds and publishes the .NET API.
+3. Bicep deploys (or updates) the App Service Plan and App Service, injecting all runtime secrets as application settings.
+4. The published artifact is deployed to Azure App Service.
+
+The Bicep template creates an App Service Plan (Free F1 tier by default) and an App Service configured with HTTPS-only, TLS 1.2+, and FTPS disabled.
+
+---
+
+## Production Configuration
+
+Production secrets are **never committed** to source control.
+
+- **Local development** → `dotnet user-secrets` or environment variables.
+- **CI/CD & production** → GitHub Actions secrets are passed as Bicep parameters at deploy time and land as **Azure App Service application settings**.
+
+ASP.NET Core automatically reads App Service application settings as environment variables. Double underscores (`__`) map to nested configuration keys:
+
+| App Setting                            | Maps to `IConfiguration` key          |
+| -------------------------------------- | ------------------------------------- |
+| `ConnectionStrings__DefaultConnection` | `ConnectionStrings:DefaultConnection` |
+| `JwtSettings__SecretKey`               | `JwtSettings:SecretKey`               |
+| `SmtpSettings__Username`               | `SmtpSettings:Username`               |
+| `AppSettings__FrontendBaseUrl`         | `AppSettings:FrontendBaseUrl`         |
+| `AzureStorage__ConnectionString`       | `AzureStorage:ConnectionString`       |
+
+No code changes are needed — the standard ASP.NET Core configuration provider hierarchy handles the override automatically.
+
+### GitHub Actions Secrets (Backend)
+
+| Secret                           | Description                                    |
+| -------------------------------- | ---------------------------------------------- |
+| `AZURE_CREDENTIALS`              | Azure service principal JSON for `azure/login` |
+| `CONNECTION_STRING_DEFAULT`      | SQL Server connection string                   |
+| `JWT_SECRET_KEY`                 | JWT signing key (≥ 32 characters)              |
+| `SMTP_USERNAME`                  | SMTP email address                             |
+| `SMTP_PASSWORD`                  | SMTP app password                              |
+| `FRONTEND_BASE_URL`              | Deployed frontend URL (for CORS)               |
+| `BLOB_STORAGE_CONNECTION_STRING` | Azure Blob Storage connection string           |
